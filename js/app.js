@@ -31,7 +31,7 @@
     if (!OC.picksLeft()) { location.hash = '#/beach'; return; }
     const have = st().stickers.map((x) => x.e), fresh = OC.STICKERS.filter((e) => !have.includes(e)), three = OC.shuffle(fresh.length >= 3 ? fresh : OC.STICKERS).slice(0, 3);
     root.innerHTML = `<section class="end">${OC.otter()}<h1>Pick one!</h1><div class="opts n3">${three.map((e) => `<button type="button" class="opt" aria-label="Sticker"><span class="pic">${e}</span></button>`).join('')}</div></section>`; OC.speak('Pick one sticker for your beach!');
-    root.querySelectorAll('.opt').forEach((b, k) => { b.onclick = () => { if (st().stickers.length >= 80) st().stickers.shift(); st().stickers.push({ e: three[k], x: OC.rnd(15, 85), y: OC.rnd(35, 85), away: false }); st().taken++; OC.save(); OC.sound('win'); location.hash = '#/beach'; }; });
+    root.querySelectorAll('.opt').forEach((b, k) => { b.onclick = () => { if (st().stickers.length >= 80) st().stickers.shift(); st().stickers.push({ id: OC.newId(), e: three[k], x: OC.rnd(15, 85), y: OC.rnd(35, 85), away: false }); st().taken++; OC.save(); OC.sound('win'); location.hash = '#/beach'; }; });
   };
   const beach = () => {
     const list = st().stickers;
@@ -62,14 +62,15 @@
       <h2>Sound</h2><label><input type="checkbox" data-set="voice" ${s.voice ? 'checked' : ''}> Read everything aloud</label><label><input type="checkbox" data-set="sound" ${s.sound ? 'checked' : ''}> Sound effects</label>
       <h2>Progress</h2><div class="scroll"><table><thead><tr><th>Level</th><th>Topic</th><th>Right first try</th><th>Stars</th></tr></thead><tbody>${OC.topics.map((t) => { const p = s.topics[t.id]; return `<tr><td>${name[t.lv]}</td><td>${esc(t.title)}</td><td>${p ? `${p.right} of ${p.seen}` : '–'}</td><td>${OC.stars(t.id)} of 3</td></tr>`; }).join('')}</tbody></table></div>
       <p>Three stars means at least 80% right on the first try over the last 8 to 10 questions.</p>
-      <h2>Back up or move to another device</h2><p>Progress is saved only in this browser. Save a backup file, then open it on the other device.</p><div class="row"><button type="button" class="small" data-save>Save a backup</button><label class="small">Open a backup<input type="file" accept=".json,application/json" data-open hidden></label><button type="button" class="small" data-reset>Erase everything</button></div><p data-note role="status"></p>
+      <h2>Same progress on every device</h2><div class="sync" data-sync-box></div>
+      <h2>Backup file</h2><p>Without syncing, progress is saved only in this browser. A backup file can move it to another device.</p><div class="row"><button type="button" class="small" data-save>Save a backup</button><label class="small">Open a backup<input type="file" accept=".json,application/json" data-open hidden></label><button type="button" class="small" data-reset>Erase everything</button></div><p data-note role="status"></p>
       <h2>Where it comes from</h2><p>Kindergarten and Grade 1 follow topics in the BC curriculum. The Hong Kong level uses Education Bureau content for Primary 1 math (2017) and language items from its Primary 1 to 3 English list (2025). The questions were written for this app and are not official.</p></section>`;
-    const $ = (q) => root.querySelector(q);
+    const $ = (q) => root.querySelector(q); OC.sync.panel($('[data-sync-box]'));
     root.querySelectorAll('[data-level]').forEach((b) => { b.onclick = () => { s.level = b.dataset.level; OC.save(); grownups(); }; });
     root.querySelectorAll('[data-set]').forEach((b) => { b.onchange = () => { s[b.dataset.set] = b.checked; OC.save(); if (b.dataset.set === 'voice') { if (b.checked) OC.speak('Hello!'); else if (window.speechSynthesis) speechSynthesis.cancel(); } }; });
     $('[data-save]').onclick = () => { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({ app: 'otter-cove' }, s))], { type: 'application/json' })); a.href = url; a.download = `otter-cove-backup-${OC.today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); };
-    $('[data-open]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let x; try { x = JSON.parse(await f.text()); } catch (err) { x = null; } if (!x || x.app !== 'otter-cove') { $('[data-note]').textContent = 'That is not an Otter Cove backup file. Nothing was changed.'; return; } if (!confirm('Replace the progress on this device with the backup?')) return; OC.replace(x); grownups(); $('[data-note]').textContent = 'Backup opened.'; };
-    $('[data-reset]').onclick = () => { if (confirm('Erase all shells, stickers and progress on this device? This cannot be undone.')) { OC.replace(null); location.hash = '#/'; } };
+    $('[data-open]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let x; try { x = JSON.parse(await f.text()); } catch (err) { x = null; } if (!x || x.app !== 'otter-cove') { $('[data-note]').textContent = 'That is not an Otter Cove backup file. Nothing was changed.'; return; } if (!confirm(OC.sync.on() ? 'Replace the progress on every synced device with the backup?' : 'Replace the progress on this device with the backup?')) return; OC.sync.forget(); OC.replace(x); grownups(); $('[data-note]').textContent = 'Backup opened.'; };
+    $('[data-reset]').onclick = () => { if (confirm(`Erase all shells, stickers and progress on ${OC.sync.on() ? 'every synced device' : 'this device'}? This cannot be undone.`)) { OC.sync.forget(); OC.replace(null); location.hash = '#/'; } };
   };
 
   const route = () => {
@@ -82,5 +83,12 @@
   };
   /* iPads only allow speech after a tap, so the first tap switches it on. */
   window.addEventListener('click', () => { if (window.speechSynthesis && st().voice && !speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance('')); }, { once: true });
+  OC.sync = GistSync({
+    name: 'Otter Cove', file: 'otter-cove-progress.json', store: 'otter-cove-v1', button: 'small', holds: 'scores, stickers and dates played, but no names',
+    types: { level: 'mine', shells: 'add', taken: 'add', stickers: 'list', topics: 'topics', days: 'set' },
+    get: st, set: OC.replace, clean: OC.clean, fresh: OC.fresh, used: (s) => s.shells > 0 || s.stickers.length > 0,
+    idle: () => /^#?\/?(learn|games|grownups|level)?\/?$/.test(location.hash),
+    refresh: () => { const y = window.scrollY; route(); window.scrollTo(0, y); }
+  });
   window.addEventListener('hashchange', route); route();
 })(window.OC);

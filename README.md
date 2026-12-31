@@ -14,7 +14,7 @@ Open https://bedfordlam.github.io/otter-cove/, or double-click `index.html`. The
 
 To share your local copy with a tablet on the same Wi-Fi, run `python3 serve.py` and open the address it prints.
 
-Progress is saved only in the browser you use. Nothing is sent anywhere. The voice comes from the device, so it sounds different on each one.
+Progress is saved in the browser you use. To share it between devices, connect a GitHub key on the "For grown-ups" page. It is then also kept in a secret gist in your account. Without that, nothing is sent anywhere. The voice comes from the device, so it sounds different on each one.
 
 ## Change it
 

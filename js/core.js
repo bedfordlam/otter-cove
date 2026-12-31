@@ -28,22 +28,24 @@ window.OC = { topics: [] };
   };
 
   const KEY = 'otter-cove-v1';
+  OC.newId = () => 's' + Math.random().toString(36).slice(2, 12);
   const fresh = () => ({ level: null, shells: 0, taken: 0, stickers: [], topics: {}, days: [], voice: true, sound: true });
   const clean = (x) => {
     const s = Object.assign(fresh(), x && typeof x === 'object' ? x : {});
     if (!['K', '1', 'HK'].includes(s.level)) s.level = null;
     ['shells', 'taken'].forEach((k) => { s[k] = Math.max(0, Math.floor(Number(s[k])) || 0); });
-    s.stickers = (Array.isArray(s.stickers) ? s.stickers : []).filter((d) => d && OC.STICKERS.includes(d.e)).slice(0, 80).map((d) => ({ e: d.e, x: Math.min(95, Math.max(5, Number(d.x) || 50)), y: Math.min(93, Math.max(8, Number(d.y) || 70)), away: !!d.away }));
+    s.stickers = (Array.isArray(s.stickers) ? s.stickers : []).filter((d) => d && OC.STICKERS.includes(d.e)).slice(0, 80).map((d) => ({ id: /^\w{1,20}$/.test(d.id) ? d.id : OC.newId(), e: d.e, x: Math.min(95, Math.max(5, Number(d.x) || 50)), y: Math.min(93, Math.max(8, Number(d.y) || 70)), away: !!d.away }));
     const t = {}; Object.keys(s.topics || {}).forEach((id) => { const v = s.topics[id]; if (v && Array.isArray(v.last)) t[id] = { seen: Number(v.seen) || 0, right: Number(v.right) || 0, last: v.last.map((n) => (n ? 1 : 0)).slice(-10) }; });
     s.topics = t; s.days = (Array.isArray(s.days) ? s.days : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)); s.voice = !!s.voice; s.sound = !!s.sound;
     return s;
   };
   OC.STICKERS = ['🐠', '🐙', '🦀', '🐳', '🐬', '🦭', '🐢', '🦈', '🐡', '🦑', '🦐', '🐚', '⭐', '🏖️', '⛵', '🚤', '🏰', '🌴', '🪼', '🐧', '🦆', '🌈', '☀️', '🍦', '🪁', '🎈', '🧜‍♀️', '🏝️', '🌺', '🦞', '🪸', '🚀'];
   let s;
-  OC.load = () => { try { s = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { s = clean(null); } };
+  OC.clean = clean; OC.fresh = fresh;
+  OC.load = () => { try { const old = localStorage.getItem(KEY); s = clean(JSON.parse(old)); if (old) localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { s = clean(null); } };
   OC.load();
   OC.state = () => s;
-  OC.save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private window: play without saving */ } };
+  OC.save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private window: play without saving */ } if (OC.sync) OC.sync.touch(); };
   OC.replace = (x) => { s = clean(x); OC.save(); };
   OC.today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
   OC.record = (id, first) => { const t = s.topics[id] = s.topics[id] || { seen: 0, right: 0, last: [] }; t.seen++; if (first) t.right++; t.last = t.last.concat(first ? 1 : 0).slice(-10); s.shells++; OC.save(); };
