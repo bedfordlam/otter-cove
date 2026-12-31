@@ -2,7 +2,7 @@
 
 A practice app for kindergarten and Grade 1. Every question is read aloud, so children can use it before they can read.
 
-- **Levels:** Kindergarten, Grade 1, and Hong Kong Primary 1 (harder).
+- **Levels:** Kindergarten, Grade 1, and Hong Kong Primary 1 (harder). Tap **Change** on the Home, Learn or Games screen to switch. Shells, stickers and stars are kept.
 - **Play:** a short mix of 6 or 8 questions about numbers, words and the world.
 - **Games:** Trace, Pop, Feed Otter, Make a word, and Pairs. No timers and no losing.
 - **My beach:** every 10 shells earn a sticker to place on the beach.

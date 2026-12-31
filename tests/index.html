@@ -20,6 +20,13 @@ f.onload = async () => {
     const realPlay = OC.play; let cur; OC.play = (r, qs, done) => { cur = qs; realPlay(r, qs, done); };
     const right = (q) => $$('.opt')[q.opts.findIndex((o) => o.w === q.a)].click(), wrong = (q) => $$('.opt')[q.opts.findIndex((o) => o.w !== q.a)].click();
     await go('#/play'); ok($('.levels'), 'asks for level'); $('[data-level="K"]').click(); await new Promise((r) => setTimeout(r, 50)); ok($('.play'), 'home'); fits('home');
+    OC.state().shells = 7; let was = 'K';
+    for (const [page, to] of [['#/', '1'], ['#/learn', 'HK'], ['#/games', 'K']]) {
+      await go(page); ok($('.switch') && $('.switch').getAttribute('href') === '#/level', 'switch on ' + page); $('.switch').click(); await new Promise((r) => setTimeout(r, 50));
+      ok($(`[data-level="${was}"]`).getAttribute('aria-pressed') === 'true', 'shows level ' + was); fits('level'); $(`[data-level="${to}"]`).click(); await new Promise((r) => setTimeout(r, 50));
+      ok($('.play') && OC.state().level === to && OC.state().shells === 7, 'switched to ' + to); was = to;
+    }
+    OC.state().shells = 0;
     for (const L of ['K', '1', 'HK']) {
       OC.state().level = L; for (let k = 0; k < 40; k++) { const m = OC.mix(); ok(m.length === (L === 'K' ? 6 : 8) && m.every(Boolean), 'mix ' + L); }
       await go('#/'); spoken.length = 0; await go('#/play'); const qs = cur, s0 = OC.state().shells;

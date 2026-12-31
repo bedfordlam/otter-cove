@@ -4,24 +4,28 @@
   const LEVELS = [['K', '🐣', 'Kindergarten'], ['1', '🐥', 'Grade 1'], ['HK', '🚀', 'Hong Kong Primary 1']], AREAS = [['math', '🔢', 'Numbers'], ['words', '🔤', 'Words'], ['world', '🌎', 'My world']];
   const levelName = () => LEVELS.find((l) => l[0] === st().level);
 
+  /* The button that shows the level and opens the picker. */
+  const switcher = () => { const l = levelName(); return l ? `<a class="switch" href="#/level" aria-label="${l[2]}. Change level"><span>${l[1]}</span>${l[2]}<b>Change</b></a>` : ''; };
+
   const choose = () => {
-    root.innerHTML = `<section class="end">${OC.otter()}<h1>Welcome to Otter Cove!</h1><p>Grown-up: pick a level to start. You can change it any time.</p><div class="levels">${LEVELS.map((l) => `<button type="button" data-level="${l[0]}"><span>${l[1]}</span>${l[2]}</button>`).join('')}</div></section>`;
+    const now = st().level;
+    root.innerHTML = `<section class="end">${OC.otter()}<h1>${now ? 'Pick a level' : 'Welcome to Otter Cove!'}</h1><p>${now ? 'Your shells, stickers and stars stay safe when you change.' : 'Grown-up: pick a level to start. You can change it any time.'}</p><div class="levels">${LEVELS.map((l) => `<button type="button" data-level="${l[0]}" aria-pressed="${now === l[0]}"><span>${l[1]}</span>${l[2]}</button>`).join('')}</div>${now ? '<a class="small" href="#/">Go back</a>' : ''}</section>`;
     root.querySelectorAll('[data-level]').forEach((b) => { b.onclick = () => { st().level = b.dataset.level; OC.save(); if (location.hash && location.hash !== '#/') location.hash = '#/'; else home(); }; });
   };
   const home = () => {
     if (!st().level) return choose();
-    root.innerHTML = `<section class="cove"><button type="button" class="hello" aria-label="Say hello to Otter">${OC.otter()}</button><a class="play" href="#/play"><span>▶</span>Play</a></section>
+    root.innerHTML = `${switcher()}<section class="cove"><button type="button" class="hello" aria-label="Say hello to Otter">${OC.otter()}</button><a class="play" href="#/play"><span>▶</span>Play</a></section>
       <div class="jar-line">${OC.jar()}${OC.picksLeft() ? '<a class="big" href="#/sticker" aria-label="Pick a sticker">🎁</a>' : ''}</div>
-      <p class="foot">${levelName()[1]} ${levelName()[2]} · <a href="#/grownups">For grown-ups</a></p>`;
+      <p class="foot"><a href="#/grownups">For grown-ups</a></p>`;
     root.querySelector('.hello').onclick = (e) => { const o = e.currentTarget.querySelector('.otter'); o.classList.remove('hop'); void o.getBoundingClientRect(); o.classList.add('hop'); OC.speak(OC.pick(['Hello! I am Otter. Press the big play button!', 'Hee hee, that tickles!', 'Let\'s find some shells!', 'I love to swim. Do you?'])); };
   };
   const play = () => { if (!st().level) return choose(); OC.play(root, OC.mix(), () => { const d = OC.today(); if (!st().days.includes(d)) { st().days.push(d); OC.save(); } OC.finish(root, play); }); };
   const learn = () => {
     const L = st().level || 'K', has = (lv, a) => OC.topics.filter((t) => t.lv === lv && t.area === a);
-    root.innerHTML = '<h1>Learn</h1>' + AREAS.map(([a, icon, name]) => { const list = has(L, a).length ? has(L, a) : has('1', a); return `<section class="area ${a}"><h2>${icon} ${name}</h2><div class="cards">${list.map((t) => `<a href="#/topic/${t.id}"><span class="pic">${t.icon}</span><b>${esc(t.title)}</b><small role="img" aria-label="${OC.stars(t.id)} of 3 stars">${[1, 2, 3].map((n) => `<i class="${OC.stars(t.id) >= n ? 'on' : ''}">★</i>`).join('')}</small></a>`).join('')}</div></section>`; }).join('');
+    root.innerHTML = `<div class="row spread"><h1>Learn</h1>${switcher()}</div>` + AREAS.map(([a, icon, name]) => { const list = has(L, a).length ? has(L, a) : has('1', a); return `<section class="area ${a}"><h2>${icon} ${name}</h2><div class="cards">${list.map((t) => `<a href="#/topic/${t.id}"><span class="pic">${t.icon}</span><b>${esc(t.title)}</b><small role="img" aria-label="${OC.stars(t.id)} of 3 stars">${[1, 2, 3].map((n) => `<i class="${OC.stars(t.id) >= n ? 'on' : ''}">★</i>`).join('')}</small></a>`).join('')}</div></section>`; }).join('');
   };
   const topic = (id) => { const t = OC.byId(id); if (!t) return learn(); const run = () => OC.play(root, OC.questions(t, t.lv === 'K' ? 5 : 6), () => OC.finish(root, run)); run(); };
-  const games = (id) => { const g = OC.games.find((x) => x[0] === id); if (g) return g[3](root); root.innerHTML = `<h1>Games</h1><div class="cards games">${OC.games.map((x) => `<a href="#/games/${x[0]}"><span class="pic">${x[1]}</span><b>${x[2]}</b></a>`).join('')}</div>`; };
+  const games = (id) => { const g = OC.games.find((x) => x[0] === id); if (g) return g[3](root); root.innerHTML = `<div class="row spread"><h1>Games</h1>${switcher()}</div><div class="cards games">${OC.games.map((x) => `<a href="#/games/${x[0]}"><span class="pic">${x[1]}</span><b>${x[2]}</b></a>`).join('')}</div>`; };
 
   const sticker = () => {
     if (!OC.picksLeft()) { location.hash = '#/beach'; return; }
@@ -71,8 +75,8 @@
   const route = () => {
     if (window.speechSynthesis) speechSynthesis.cancel();
     const [page, arg] = location.hash.replace(/^#\/?/, '').split('/');
-    ({ play, learn, topic, games, sticker, beach, grownups }[page] || home)(arg);
-    const nav = { '': 'home', play: 'home', learn: 'learn', topic: 'learn', games: 'games', beach: 'beach', sticker: 'beach' }[page];
+    ({ play, learn, topic, games, sticker, beach, grownups, level: choose }[page] || home)(arg);
+    const nav = { '': 'home', play: 'home', level: 'home', learn: 'learn', topic: 'learn', games: 'games', beach: 'beach', sticker: 'beach' }[page];
     document.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     window.scrollTo(0, 0);
   };
