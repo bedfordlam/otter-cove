@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>Otter Cove tests</title><pre id="out">running</pre>
+<iframe id="f" src="../index.html" style="width:900px;height:900px"></iframe>
+<script>
+/* Checks the questions, then plays the app at each level. Serve the folder and open /tests/. Restores saved progress afterwards. */
+const f = document.getElementById('f'), log = [], KEY = 'otter-cove-v1', before = localStorage.getItem(KEY); let bad = 0;
+const ok = (c, m) => { if (!c) { bad++; if (log.length < 40) log.push('FAIL ' + m); } };
+f.onload = async () => {
+  if (f.dataset.done) return; f.dataset.done = 1;
+  try {
+    const w = f.contentWindow, d = w.document, OC = w.OC, $ = (s) => d.querySelector(s), $$ = (s) => [...d.querySelectorAll(s)]; let n = 0, sums = 0;
+    w.addEventListener('error', (e) => ok(false, 'script error ' + e.message)); OC.replace(null);
+    const spoken = []; OC.speak = (t) => spoken.push(t);
+    const check = (q, s) => { n++; s += ' ' + JSON.stringify(q).slice(0, 260); ok(q.say && !/undefined|NaN/.test(JSON.stringify(q)), 'text ' + s); ok(q.opts.length >= 2 && q.opts.filter((o) => o.w === q.a).length === 1 && new Set(q.opts.map((o) => o.w)).size === q.opts.length, 'options ' + s); ok(q.opts.every((o) => OC.face(o).length > 5), 'face ' + s); if (q.show) ok(OC.draw(q.show).length > 20, 'show ' + s);
+      ok(q.opts.every((o) => !/^-/.test(o.w)), 'negative ' + s);
+      const m = q.say.match(/^What is (\d+) (plus|minus) (\d+)(?: plus (\d+))?\?$/); if (m) { sums++; ok((m[2] === 'plus' ? +m[1] + +m[3] : m[1] - m[3]) + (+m[4] || 0) === +q.a, 'sum ' + s); }
+      const c = q.show && q.show.k === 'items' && /How many/.test(q.say); if (c) { sums++; ok(q.show.n - (q.show.gone || 0) === +q.a, 'count ' + s); } };
+    OC.topics.forEach((t) => { for (let k = 0; k < 12; k++) { const qs = OC.questions(t, 25); ok(qs.length >= 5, 'too few ' + t.id); qs.forEach((q) => check(q, t.id)); } });
+    const go = (h) => new Promise((r) => { if (w.location.hash === h) return r(); w.addEventListener('hashchange', () => setTimeout(r, 0), { once: true }); w.location.hash = h; });
+    const fits = (m) => ok(d.documentElement.scrollWidth <= w.innerWidth, 'too wide: ' + m), nx = () => $('[data-next]').click();
+    const realPlay = OC.play; let cur; OC.play = (r, qs, done) => { cur = qs; realPlay(r, qs, done); };
+    const right = (q) => $$('.opt')[q.opts.findIndex((o) => o.w === q.a)].click(), wrong = (q) => $$('.opt')[q.opts.findIndex((o) => o.w !== q.a)].click();
+    await go('#/play'); ok($('.levels'), 'asks for level'); $('[data-level="K"]').click(); await new Promise((r) => setTimeout(r, 50)); ok($('.play'), 'home'); fits('home');
+    for (const L of ['K', '1', 'HK']) {
+      OC.state().level = L; for (let k = 0; k < 40; k++) { const m = OC.mix(); ok(m.length === (L === 'K' ? 6 : 8) && m.every(Boolean), 'mix ' + L); }
+      await go('#/'); spoken.length = 0; await go('#/play'); const qs = cur, s0 = OC.state().shells;
+      for (let i = 0; i < qs.length; i++) { fits('question ' + qs[i].topic); ok(spoken.some((t) => t.startsWith(qs[i].say)), 'spoken ' + qs[i].say); if (!i) { wrong(qs[0]); ok($('[data-next]').hidden, 'keeps trying'); } right(qs[i]); ok(!$('[data-next]').hidden, 'next'); nx(); }
+      ok($('.end') && OC.state().shells === s0 + qs.length, 'shells ' + L); ok(OC.state().topics[qs[0].topic].right < OC.state().topics[qs[0].topic].seen, 'miss recorded');
+      await go('#/learn'); ok($$('.cards a').length >= 14, 'learn ' + L); fits('learn');
+      for (const t of OC.topics.filter((x) => x.lv === L)) { await go('#/topic/' + t.id); for (let i = 0; i < 3; i++) { fits(t.id); right(cur[i]); nx(); } }
+      const say = () => $('[data-text]').textContent, ended = (m) => ok($('.end'), m + ' ends ' + L);
+      await go('#/games'); fits('games'); await go('#/games/bubbles'); for (let r = 0; r < 4; r++) { fits('bubbles'); $$('.bubbles button').find((b) => b.dataset.good === '0').click(); const word = say(), m = word.match(/make (\d+)/); if (m) $$('.bubbles button').forEach((b) => { const [a, c] = b.textContent.split('+').map(Number); ok((a + c === +m[1]) === (b.dataset.good === '1'), 'bubble sum ' + b.textContent); }); $$('[data-good="1"]').forEach((b) => b.click()); nx(); } ended('bubbles');
+      await go('#/games/feed'); for (let r = 0; r < 4; r++) { const t = say(), v = t.match(/\d+/g).map(Number), want = /plus/.test(t) ? v[0] + v[1] : /take/.test(t) ? v[0] - v[1] : v[0]; $('[data-check]').click(); ok(/hungry/.test(say()), 'hungry'); for (let k = 0; k < want + 1; k++) $('[data-add]').click(); $('.bowl button').click(); fits('feed'); $('[data-check]').click(); nx(); } ended('feed');
+      await go('#/games/build'); for (let r = 0; r < 4; r++) { fits('build'); const word = say().match(/word (\w+)|spell (\w+)/), x = word[1] || word[2]; for (const c of x) $$('.tiles button').find((b) => !b.disabled && b.textContent === c).click(); nx(); } ended('build');
+      await go('#/games/memory'); for (let r = 0; r < 2; r++) { fits('memory'); const m = $$('.memory button'); for (let a = 0; a < m.length; a++) for (let b = a + 1; b < m.length; b++) if (!/done/.test(m[a].className) && !/done/.test(m[b].className)) { m[a].click(); m[b].click(); } nx(); } ended('memory');
+      await go('#/games/trace'); for (let r = 0; r < 4; r++) { fits('trace'); const c = $('canvas'), P = (t, x, y) => { const b = c.getBoundingClientRect(); c.dispatchEvent(new w.PointerEvent(t, { clientX: b.left + x / 360 * b.width, clientY: b.top + y / 300 * b.height, bubbles: true })); };
+        if (!r) { P('pointerdown', 6, 6); for (let k = 0; k < 9; k++) { P('pointermove', k % 2 ? 6 : 354, 6 + k * 2); } P('pointerup', 6, 6); ok(/messy/.test(say()) && $('[data-next]').hidden, 'scribble refused'); }
+        for (let y = 4; y < 300; y += 14) for (let x = 4; x < 360; x += 14) if (OC.traceAt(x, y)) { P('pointerdown', x, y); if (!$('[data-next]').hidden) break; }
+        P('pointerup', 0, 0); ok(!$('[data-next]').hidden, 'trace done ' + say()); if ($('[data-next]').hidden) $('[data-skip]').click(); nx(); } ended('trace');
+    }
+    const st = OC.state(); ok(OC.picksLeft() > 0, 'earned stickers'); await go('#/sticker'); $('.opt').click(); await go('#/beach'); await new Promise((r) => setTimeout(r, 20)); ok($$('.thing').length === 1, 'sticker on beach'); fits('beach');
+    const drag = (x, y) => { const el = $('.thing'), b = $('.beach').getBoundingClientRect(), P = (t, a, c) => el.dispatchEvent(new w.PointerEvent(t, { clientX: b.left + b.width * a, clientY: b.top + b.height * c, bubbles: true })); P('pointerdown', .5, .5); P('pointermove', x, y); P('pointerup', x, y); };
+    drag(.3, .6); ok(Math.abs(st.stickers[0].x - 30) < 1 && Math.abs(st.stickers[0].y - 60) < 1, 'drag'); drag(.94, .9); ok(!$('.thing') && $$('[data-back]').length === 1, 'basket'); $('[data-back]').click(); ok($('.thing'), 'back again');
+    const copy = JSON.parse(JSON.stringify(Object.assign({ app: 'otter-cove' }, st))); OC.replace(null); OC.replace(copy); ok(OC.state().shells === copy.shells && OC.state().stickers.length === 1 && Object.keys(OC.state().topics).length === Object.keys(copy.topics).length, 'backup');
+    OC.replace({ level: 'x', shells: 'abc', stickers: [{ e: '<img src=x>' }], topics: { a: 1 }, days: ['<b>'] }); ok(OC.state().level === null && OC.state().shells === 0 && !OC.state().stickers.length && !OC.state().days.length, 'bad backup is cleaned');
+    OC.state().level = '1'; for (const h of ['#/grownups', '#/learn', '#/nope']) { await go(h); ok($('main').textContent.length > 10, h); fits(h); }
+    log.unshift((bad ? 'FAILED ' + bad : 'PASS') + ` (${n} questions, ${OC.topics.length} topics, ${sums} sums checked)`);
+  } catch (e) { log.unshift('FAILED ' + e.stack); }
+  if (before) localStorage.setItem(KEY, before); else localStorage.removeItem(KEY);
+  document.getElementById('out').textContent = log.join('\n');
+};
+</script>
