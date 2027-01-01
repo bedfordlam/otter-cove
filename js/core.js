@@ -61,13 +61,8 @@ window.OC = { topics: [] };
   };
 
   /* Voice and little tones, all made by the browser. */
-  OC.speak = (text) => {
-    if (!s.voice || !window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/_/g, ' blank ')); u.lang = 'en-CA'; u.rate = .85; u.pitch = 1.1;
-    const v = speechSynthesis.getVoices(); u.voice = v.find((x) => x.lang === 'en-CA') || v.find((x) => x.lang === 'en-US') || v.find((x) => /^en/.test(x.lang)) || null;
-    speechSynthesis.speak(u);
-  };
+  OC.voice = DeviceVoice('en');
+  OC.speak = (text) => { if (s.voice) OC.voice.say(text.replace(/_/g, ' blank '), { rate: .85 }); };
   const TUNES = { good: [[660, 0], [880, .09]], oops: [[330, 0]], pop: [[720, 0]], win: [[523, 0], [659, .11], [784, .22], [1047, .33]] };
   let audio;
   OC.sound = (n) => {

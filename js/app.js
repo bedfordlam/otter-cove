@@ -60,12 +60,13 @@
       <h2>Level</h2><div class="levels">${LEVELS.map((l) => `<button type="button" data-level="${l[0]}" aria-pressed="${s.level === l[0]}"><span>${l[1]}</span>${l[2]}</button>`).join('')}</div>
       <p>Hong Kong Primary 1 is harder than Grade 1, especially in math. It mixes in Grade 1 reading and science.</p>
       <h2>Sound</h2><label><input type="checkbox" data-set="voice" ${s.voice ? 'checked' : ''}> Read everything aloud</label><label><input type="checkbox" data-set="sound" ${s.sound ? 'checked' : ''}> Sound effects</label>
+      <h2>Voice</h2><div class="voice" data-voice-box></div>
       <h2>Progress</h2><div class="scroll"><table><thead><tr><th>Level</th><th>Topic</th><th>Right first try</th><th>Stars</th></tr></thead><tbody>${OC.topics.map((t) => { const p = s.topics[t.id]; return `<tr><td>${name[t.lv]}</td><td>${esc(t.title)}</td><td>${p ? `${p.right} of ${p.seen}` : '–'}</td><td>${OC.stars(t.id)} of 3</td></tr>`; }).join('')}</tbody></table></div>
       <p>Three stars means at least 80% right on the first try over the last 8 to 10 questions.</p>
       <h2>Same progress on every device</h2><div class="sync" data-sync-box></div>
       <h2>Backup file</h2><p>Without syncing, progress is saved only in this browser. A backup file can move it to another device.</p><div class="row"><button type="button" class="small" data-save>Save a backup</button><label class="small">Open a backup<input type="file" accept=".json,application/json" data-open hidden></label><button type="button" class="small" data-reset>Erase everything</button></div><p data-note role="status"></p>
       <h2>Where it comes from</h2><p>Kindergarten and Grade 1 follow topics in the BC curriculum. The Hong Kong level uses Education Bureau content for Primary 1 math (2017) and language items from its Primary 1 to 3 English list (2025). The questions were written for this app and are not official.</p></section>`;
-    const $ = (q) => root.querySelector(q); OC.sync.panel($('[data-sync-box]'));
+    const $ = (q) => root.querySelector(q); OC.sync.panel($('[data-sync-box]')); OC.voice.picker($('[data-voice-box]'), 'small');
     root.querySelectorAll('[data-level]').forEach((b) => { b.onclick = () => { s.level = b.dataset.level; OC.save(); grownups(); }; });
     root.querySelectorAll('[data-set]').forEach((b) => { b.onchange = () => { s[b.dataset.set] = b.checked; OC.save(); if (b.dataset.set === 'voice') { if (b.checked) OC.speak('Hello!'); else if (window.speechSynthesis) speechSynthesis.cancel(); } }; });
     $('[data-save]').onclick = () => { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({ app: 'otter-cove' }, s))], { type: 'application/json' })); a.href = url; a.download = `otter-cove-backup-${OC.today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); };

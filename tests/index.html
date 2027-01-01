@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Otter Cove tests</title><pre id="out">running</pre>
 <iframe id="f" src="../index.html" style="width:900px;height:900px"></iframe>
-<script src="sync-check.js"></script>
+<script src="sync-check.js"></script><script src="voice-check.js"></script>
 <script>
 /* Checks the questions, then plays the app at each level. Serve the folder and open /tests/. Restores saved progress afterwards. */
 const f = document.getElementById('f'), log = [], KEY = 'otter-cove-v1', before = localStorage.getItem(KEY); let bad = 0;
@@ -51,6 +51,7 @@ f.onload = async () => {
     const copy = JSON.parse(JSON.stringify(Object.assign({ app: 'otter-cove' }, st))); OC.replace(null); OC.replace(copy); ok(OC.state().shells === copy.shells && OC.state().stickers.length === 1 && Object.keys(OC.state().topics).length === Object.keys(copy.topics).length, 'backup');
     OC.replace({ level: 'x', shells: 'abc', stickers: [{ e: '<img src=x>' }], topics: { a: 1 }, days: ['<b>'] }); ok(OC.state().level === null && OC.state().shells === 0 && !OC.state().stickers.length && !OC.state().days.length, 'bad backup is cleaned');
     OC.state().level = '1'; for (const h of ['#/grownups', '#/learn', '#/nope']) { await go(h); ok($('main').textContent.length > 10, h); fits(h); }
+    await checkVoice(w, ok, 'en', () => go('#/grownups'));
     await checkSync(w, w.OC, ok, 'shells', go);
     log.unshift((bad ? 'FAILED ' + bad : 'PASS') + ` (${n} questions, ${OC.topics.length} topics, ${sums} sums checked)`);
   } catch (e) { log.unshift('FAILED ' + e.stack); }
